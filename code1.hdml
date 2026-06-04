@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Heart Animation</title>
+<style>
+    body {
+        margin: 0;
+        background: black;
+        overflow: hidden;
+    }
+    canvas {
+        display: block;
+    }
+</style>
+</head>
+<body>
+
+<canvas id="c"></canvas>
+
+<script>
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+const CX = canvas.width / 2;
+const CY = canvas.height / 2;
+
+const COLOR = "#ff69b4";
+const IMAGE_ENLARGE = 11;
+
+function heart(t, s = IMAGE_ENLARGE) {
+    let x = 16 * Math.pow(Math.sin(t), 3);
+    let y = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
+
+    return [
+        x * s + CX,
+        y * s + CY
+    ];
+}
+
+function scatter(x, y, beta = 0.15) {
+    let rx = -beta * Math.log(Math.random());
+    let ry = -beta * Math.log(Math.random());
+
+    return [
+        x - rx * (x - CX),
+        y - ry * (y - CY)
+    ];
+}
+
+function curve(p) {
+    return 2 * (2 * Math.sin(4 * p)) / (2 * Math.PI);
+}
+
+// ---------------- POINTS ----------------
+let base = [];
+let edge = [];
+let center = [];
+
+// base contour
+for (let i = 0; i < 2000; i++) {
+    let t = Math.random() * Math.PI * 2;
+    base.push(heart(t));
+}
+
+// edge diffusion
+for (let p of base) {
+    for (let i = 0; i < 3; i++) {
+        edge.push(scatter(p[0], p[1], 0.05));
+    }
+}
+
+// center diffusion
+for (let i = 0; i < 4000; i++) {
+    let p = base[Math.floor(Math.random() * base.length)];
+    center.push(scatter(p[0], p[1], 0.17));
+}
+
+// ---------------- FRAME SYSTEM ----------------
+let frames = [];
+const TOTAL_FRAMES = 20;
+
+function move(x, y, ratio) {
+    let dx = x - CX;
+    let dy = y - CY;
+
+    let dist = Math.pow(dx*dx + dy*dy, 0.26);
+    let force = 1 / (dist || 1);
+
+    return [
+        x - ratio * force * dx,
+        y - ratio * force * dy
+    ];
+}
+
+function buildFrame(ratio) {
+    let pts = [];
+
+    function add(points, size) {
+        for (let p of points) {
+            let [x, y] = move(p[0], p[1], ratio);
+            pts.push([x, y, size]);
+        }
+    }
+
+    add(base, 2);
+    add(edge, 1);
+    add(center, 1);
+
+    return pts;
+}
+
+// precompute frames (IMPORTANT for matching Python behavior)
+for (let f = 0; f < TOTAL_FRAMES; f++) {
+    let ratio = 10 * curve(f / 10 * Math.PI);
+    frames.push(buildFrame(ratio));
+}
+
+// ---------------- RENDER ----------------
+let frame = 0;
+
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    let pts = frames[frame % TOTAL_FRAMES];
+
+    ctx.fillStyle = COLOR;
+
+    for (let p of pts) {
+        ctx.fillRect(p[0], p[1], p[2], p[2]);
+    }
+
+    frame++;
+
+    // ✅ MATCH PYTHON SPEED (THIS FIXES FAST BOUNCING)
+    setTimeout(draw, 160);
+}
+
+draw();
+</script>
+
+</body>
+</html>
